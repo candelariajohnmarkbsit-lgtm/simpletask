@@ -87,88 +87,94 @@
 
     <!-- Main Grid: Left Task Management, Right FullCalendar -->
     <main class="dashboard-grid">
-      <!-- Left Panel: Quick Add & Task List -->
-      <section class="panel-card">
-        <h2 class="panel-title">Quick Add Task</h2>
-        <form id="taskForm" class="task-form" autocomplete="off">
-          <div class="quick-row">
-            <input type="text" id="taskTitle" placeholder="Task title, press Enter" maxlength="200" required />
-            <button type="submit">Add</button>
-          </div>
+      <div class="task-column">
+        <!-- Left Panel: Quick Add & Active Task List -->
+        <section class="panel-card">
+          <h2 class="panel-title">Quick Add Task</h2>
+          <form id="taskForm" class="task-form" autocomplete="off">
+            <div class="quick-row">
+              <input type="text" id="taskTitle" placeholder="Task title, press Enter" maxlength="200" required />
+              <button type="submit">Add</button>
+            </div>
 
-          <details class="more" id="moreDetails">
-            <summary>Add details (deadline, priority, time estimate)</summary>
-            <div class="more-fields">
-              <div>
-                <label class="field-label" for="taskDueDate">Deadline</label>
-                <input type="datetime-local" id="taskDueDate" />
-                <p class="hint">Leave empty and it is due tomorrow at 11:59 PM.</p>
-              </div>
-              <div>
-                <label class="field-label" for="taskCategory">Category</label>
-                <select id="taskCategory">
-                    <option value="Assignment" selected>Assignment</option>
-                    <option value="Project">Project</option>
-                    <option value="Presentation">Presentation</option>
-                    <option value="Exam / Quiz">Exam / Quiz</option>
-                    <option value="Reading">Reading</option>
-                    <option value="Report / Paper">Report / Paper</option>
-                    <option value="Group Work">Group Work</option>
-                    <option value="Personal">Personal</option>
-                    <option value="Other">Other</option>
-                </select>
-              </div>
-              <div class="two-col">
+            <details class="more" id="moreDetails">
+              <summary>Add details (deadline, priority, time estimate)</summary>
+              <div class="more-fields">
                 <div>
-                  <label class="field-label" for="taskPriority">Priority</label>
-                  <select id="taskPriority">
-                    <option value="Low">Low</option>
-                    <option value="Medium" selected>Medium</option>
-                    <option value="High">High</option>
+                  <label class="field-label" for="taskDueDate">Deadline</label>
+                  <input type="datetime-local" id="taskDueDate" />
+                  <p class="hint">Leave empty and it is due tomorrow at 11:59 PM.</p>
+                </div>
+                <div>
+                  <label class="field-label" for="taskCategory">Category</label>
+                  <select id="taskCategory">
+                      <option value="Assignment" selected>Assignment</option>
+                      <option value="Project">Project</option>
+                      <option value="Presentation">Presentation</option>
+                      <option value="Exam / Quiz">Exam / Quiz</option>
+                      <option value="Reading">Reading</option>
+                      <option value="Report / Paper">Report / Paper</option>
+                      <option value="Group Work">Group Work</option>
+                      <option value="Personal">Personal</option>
+                      <option value="Other">Other</option>
                   </select>
                 </div>
-                <div>
-                  <label class="field-label" for="taskEstimate">Time needed (minutes)</label>
-                  <input type="number" id="taskEstimate" min="5" max="1440" step="5" placeholder="e.g. 90" />
+                <div class="two-col">
+                  <div>
+                    <label class="field-label" for="taskPriority">Priority</label>
+                    <select id="taskPriority">
+                      <option value="Low">Low</option>
+                      <option value="Medium" selected>Medium</option>
+                      <option value="High">High</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="taskEstimate">Time needed (minutes)</label>
+                    <input type="number" id="taskEstimate" min="5" max="1440" step="5" placeholder="e.g. 90" />
+                  </div>
                 </div>
+                <div>
+                  <label class="field-label" for="taskDescription">Description</label>
+                  <textarea id="taskDescription" maxlength="1000" placeholder="Notes, subject, requirements…"></textarea>
+                </div>
+                <label class="checkbox-row"><input type="checkbox" id="sendEmailCheckbox" /> Email me a copy of this task</label>
               </div>
-              <div>
-                <label class="field-label" for="taskDescription">Description</label>
-                <textarea id="taskDescription" maxlength="1000" placeholder="Notes, subject, requirements…"></textarea>
-              </div>
-              <label class="checkbox-row"><input type="checkbox" id="sendEmailCheckbox" /> Email me a copy of this task</label>
-            </div>
-          </details>
-        </form>
+            </details>
+          </form>
 
-        <h2 class="panel-title">Your Task List</h2>
-        <div class="toolbar">
-          <select id="sortSelect" aria-label="Sort tasks">
-            <option value="smart">Smart sort</option>
-            <option value="deadline">By deadline</option>
-            <option value="priority">By priority</option>
-          </select>
-          <select id="categoryFilter" aria-label="Filter by category">
-            <option value="all">All categories</option>
-                    <option value="Assignment">Assignment</option>
-                    <option value="Project">Project</option>
-                    <option value="Presentation">Presentation</option>
-                    <option value="Exam / Quiz">Exam / Quiz</option>
-                    <option value="Reading">Reading</option>
-                    <option value="Report / Paper">Report / Paper</option>
-                    <option value="Group Work">Group Work</option>
-                    <option value="Personal">Personal</option>
-                    <option value="Other">Other</option>
-          </select>
-          <select id="filterSelect" aria-label="Filter tasks">
-            <option value="all">All tasks</option>
-            <option value="pending">Pending</option>
-            <option value="overdue">Overdue</option>
-            <option value="done">Completed</option>
-          </select>
-        </div>
-        <ul id="taskList" class="task-ul"></ul>
-      </section>
+          <h2 class="panel-title">Your Task List</h2>
+          <div class="toolbar">
+            <select id="sortSelect" aria-label="Sort tasks">
+              <option value="smart">Smart sort</option>
+              <option value="deadline">By deadline</option>
+              <option value="priority">By priority</option>
+            </select>
+            <select id="categoryFilter" aria-label="Filter by category">
+              <option value="all">All categories</option>
+              <option value="Assignment">Assignment</option>
+              <option value="Project">Project</option>
+              <option value="Presentation">Presentation</option>
+              <option value="Exam / Quiz">Exam / Quiz</option>
+              <option value="Reading">Reading</option>
+              <option value="Report / Paper">Report / Paper</option>
+              <option value="Group Work">Group Work</option>
+              <option value="Personal">Personal</option>
+              <option value="Other">Other</option>
+            </select>
+            <select id="filterSelect" aria-label="Filter active tasks">
+              <option value="all">All active tasks</option>
+              <option value="overdue">Overdue</option>
+            </select>
+          </div>
+          <ul id="taskList" class="task-ul"></ul>
+        </section>
+
+        <section class="panel-card" aria-labelledby="completedTasksHeading">
+          <h2 class="panel-title" id="completedTasksHeading">Completed Tasks</h2>
+          <p class="hint">Finished tasks are kept here. Use Undo to move one back to your task list.</p>
+          <ul id="completedTaskList" class="task-ul"></ul>
+        </section>
+      </div>
 
       <!-- Right Panel: FullCalendar Visual Schedule -->
       <section class="panel-card">

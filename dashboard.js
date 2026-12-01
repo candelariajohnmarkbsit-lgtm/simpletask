@@ -357,12 +357,15 @@
   function visibleTasks() {
     const now = Date.now();
     return tasks.filter((t) => {
+      if (t.is_completed) return false;
       if (categoryMode !== 'all' && (t.category || '') !== categoryMode) return false;
-      if (filterMode === 'pending') return !t.is_completed;
-      if (filterMode === 'done') return t.is_completed;
-      if (filterMode === 'overdue') return !t.is_completed && new Date(t.due_date).getTime() < now;
+      if (filterMode === 'overdue') return new Date(t.due_date).getTime() < now;
       return true;
     }).sort(compareTasks);
+  }
+
+  function completedTasks() {
+    return tasks.filter((t) => t.is_completed).sort(compareTasks);
   }
 
   function taskItem(t) {
@@ -400,10 +403,22 @@
     ul.replaceChildren();
     const list = visibleTasks();
     if (!list.length) {
-      ul.append(el('li', { class: 'empty-state', text: tasks.length ? 'No tasks match this filter.' : 'No tasks yet. Type a title above and press Add.' }));
-      return;
+      const message = filterMode === 'overdue' || categoryMode !== 'all'
+        ? 'No active tasks match these filters.'
+        : tasks.length ? 'No active tasks. Completed tasks are shown below.' : 'No tasks yet. Type a title above and press Add.';
+      ul.append(el('li', { class: 'empty-state', text: message }));
+    } else {
+      list.forEach((t) => ul.append(taskItem(t)));
     }
-    list.forEach((t) => ul.append(taskItem(t)));
+
+    const completedUl = $('completedTaskList');
+    completedUl.replaceChildren();
+    const completed = completedTasks();
+    if (!completed.length) {
+      completedUl.append(el('li', { class: 'empty-state', text: 'No completed tasks yet.' }));
+    } else {
+      completed.forEach((t) => completedUl.append(taskItem(t)));
+    }
   }
 
   function renderStats() {

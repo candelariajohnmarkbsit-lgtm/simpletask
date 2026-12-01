@@ -249,6 +249,7 @@ h1 { margin: 0; font-size: clamp(26px, 3vw, 32px); letter-spacing: -1px; font-we
 .panel-title { margin: 0 0 18px; font-size: 17px; font-weight: 800; color: var(--text); letter-spacing: -0.3px; display: flex; align-items: center; gap: 10px; }
 .panel-title::before { content: ""; width: 4px; height: 18px; border-radius: 4px; background: var(--accent); }
 .dashboard-grid { display: grid; grid-template-columns: 420px 1fr; gap: 20px; align-items: start; }
+.task-column { display: grid; gap: 20px; align-content: start; min-width: 0; }
 
 /* Progress */
 .progress-card { margin-bottom: 20px; padding: 18px 24px; }
