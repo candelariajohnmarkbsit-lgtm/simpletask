@@ -1,5 +1,5 @@
 /* SimpleTask service worker: offline app shell + notifications */
-const VERSION = 'simpletask-v5';
+const VERSION = 'simpletask-v6';
 const CORE_CACHE = VERSION + '-core';
 const RUNTIME_CACHE = VERSION + '-runtime';
 
@@ -75,13 +75,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Own files: show cached copy right away, refresh in background
+  // Prefer fresh app files online; use the cache when offline.
   if (url.origin === self.location.origin) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
-      const cached = await cache.match(req);
-      const refresh = fetch(req).then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
-      return cached || (await refresh) || Response.error();
+      try {
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok) await cache.put(req, fresh.clone());
+        return fresh;
+      } catch (e) {
+        return (await cache.match(req)) || Response.error();
+      }
     })());
     return;
   }
