@@ -511,7 +511,13 @@
         textColor: (!done && t.priority === 'Low') ? '#854d0e' : '#ffffff',
         classNames: done ? ['fc-done'] : []
       };
-      if (mins) ev.end = due;
+      if (mins) {
+        ev.end = due;
+      } else {
+        const nextDay = new Date(due);
+        nextDay.setHours(24, 0, 0, 0);
+        ev.end = new Date(Math.min(due.getTime() + 60000, nextDay.getTime()));
+      }
       return ev;
     });
     calendar.removeAllEvents();
