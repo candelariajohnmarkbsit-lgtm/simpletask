@@ -34,6 +34,7 @@
     timezone: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Manila'; } catch (e) { return 'Asia/Manila'; } })()
   };
   let calendar = null;
+  let calendarEventsSnapshot = null;
   let syncing = false;
   let syncError = '';
   let sortMode = 'smart';
@@ -520,8 +521,13 @@
       }
       return ev;
     });
-    calendar.removeAllEvents();
-    calendar.addEventSource(events);
+    const snapshot = JSON.stringify(events);
+    if (snapshot === calendarEventsSnapshot) return;
+    calendar.batchRendering(() => {
+      calendar.removeAllEvents();
+      calendar.addEventSource(events);
+    });
+    calendarEventsSnapshot = snapshot;
   }
 
   function renderAll() {
