@@ -1,5 +1,5 @@
 /* SimpleTask service worker: offline app shell + notifications */
-const VERSION = 'simpletask-v4';
+const VERSION = 'simpletask-v5';
 const CORE_CACHE = VERSION + '-core';
 const RUNTIME_CACHE = VERSION + '-runtime';
 

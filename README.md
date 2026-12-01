@@ -14,6 +14,8 @@ Supabase > **Authentication > URL Configuration** > add to *Redirect URLs*:
 - `https://YOUR-SITE.vercel.app/dashboard.html`
 - `http://localhost:3000/**` (only if you test locally)
 
+Email/password signup sends a confirmation message when email confirmation is enabled. If users do not receive it, check Supabase **Authentication > Providers > Email** and configure a working SMTP server under **Authentication > SMTP Settings**; the built-in mailer is rate-limited and intended for testing. Users can use **Resend email** on the login form after entering their address.
+
 ### 3. Deploy to Vercel
 Upload this whole folder (or push it to GitHub and import it). No build step. PWA install needs HTTPS, which Vercel provides.
 

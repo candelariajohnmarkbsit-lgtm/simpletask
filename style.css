@@ -152,6 +152,7 @@ h1 { margin: 0; font-size: clamp(26px, 3vw, 32px); letter-spacing: -1px; font-we
 .show-password { border: 0; padding: 4px; color: var(--faint); background: transparent; cursor: pointer; transition: var(--transition); }
 .show-password:hover { color: var(--text); }
 .form-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 24px; font-size: 13px; color: var(--muted); }
+.auth-help { margin: -12px 0 20px; color: var(--muted); font-size: 13px; text-align: center; }
 .remember { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .remember input { accent-color: var(--accent); width: 16px; height: 16px; }
 .text-button { border: 0; padding: 0; background: transparent; color: var(--accent-hi); font: inherit; font-size: inherit; font-weight: 700; cursor: pointer; transition: var(--transition); }

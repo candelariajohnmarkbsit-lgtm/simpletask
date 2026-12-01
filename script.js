@@ -40,6 +40,16 @@ function offlineMessage(element) {
   showMessage(element, "You are offline. Connect to the internet to log in or register.");
 }
 
+function redirectUrl(path) {
+  return new URL(path, window.location.href).href;
+}
+
+function requestErrorMessage(error) {
+  return error && error.message
+    ? error.message
+    : "Could not reach the server. Check your connection and try again.";
+}
+
 /* ---------- Remember me ---------- */
 function applyRemember(remember) {
   try {
@@ -85,11 +95,16 @@ loginForm.addEventListener("submit", async (event) => {
   const password = document.getElementById("loginPassword").value;
   try {
     const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) return showMessage(loginMessage, error.message);
+    if (error) {
+      if (error.code === "email_not_confirmed") {
+        return showMessage(loginMessage, "Confirm your email before logging in. If you did not receive the message, use Resend email below.");
+      }
+      return showMessage(loginMessage, error.message);
+    }
     showMessage(loginMessage, "Login successful! Redirecting...", true);
-    setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
+    setTimeout(() => { window.location.href = redirectUrl("dashboard.html"); }, 800);
   } catch (err) {
-    showMessage(loginMessage, "Could not reach the server. Check your connection and try again.");
+    showMessage(loginMessage, requestErrorMessage(err));
   }
 });
 
@@ -109,17 +124,37 @@ registerForm.addEventListener("submit", async (event) => {
     const { data, error } = await supabaseClient.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin + "/dashboard.html" }
+      options: { data: { full_name: fullName }, emailRedirectTo: redirectUrl("dashboard.html") }
     });
     if (error) return showMessage(registerMessage, error.message);
     if (data.session) {
       showMessage(registerMessage, "Account created successfully! Redirecting...", true);
-      setTimeout(() => { window.location.href = "dashboard.html"; }, 800);
+      setTimeout(() => { window.location.href = redirectUrl("dashboard.html"); }, 800);
     } else {
-      showMessage(registerMessage, "Account created! Check your email to confirm it, then log in.", true);
+      showMessage(registerMessage, "Account created. Check your inbox and spam folder for the confirmation link. If no email arrives, check the project's Supabase SMTP settings.", true);
     }
   } catch (err) {
-    showMessage(registerMessage, "Could not reach the server. Check your connection and try again.");
+    showMessage(registerMessage, requestErrorMessage(err));
+  }
+});
+
+/* ---------- Resend confirmation ---------- */
+document.getElementById("resendConfirmation").addEventListener("click", async () => {
+  if (!supabaseClient) return missingConfig(loginMessage);
+  if (!navigator.onLine) return offlineMessage(loginMessage);
+  const email = document.getElementById("loginEmail").value.trim();
+  if (!email) return showMessage(loginMessage, "Enter your email address first, then click Resend email.");
+  showMessage(loginMessage, "Sending confirmation email…", true);
+  try {
+    const { error } = await supabaseClient.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: redirectUrl("dashboard.html") }
+    });
+    if (error) return showMessage(loginMessage, error.message);
+    showMessage(loginMessage, "If this address has an unconfirmed account, a confirmation email was sent. Check your inbox and spam folder.", true);
+  } catch (err) {
+    showMessage(loginMessage, requestErrorMessage(err));
   }
 });
 
@@ -129,11 +164,15 @@ async function signInWithGoogle(element, remember) {
   if (!navigator.onLine) return offlineMessage(element);
   try { localStorage.setItem("st_remember", remember ? "1" : "0"); } catch (e) {}
   showMessage(element, "Redirecting to Google…", true);
-  const { error } = await supabaseClient.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: window.location.origin + "/dashboard.html" }
-  });
-  if (error) showMessage(element, error.message);
+  try {
+    const { error } = await supabaseClient.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: redirectUrl("dashboard.html") }
+    });
+    if (error) showMessage(element, error.message);
+  } catch (err) {
+    showMessage(element, requestErrorMessage(err));
+  }
 }
 
 document.getElementById("googleLogin").addEventListener("click", () =>
@@ -149,11 +188,11 @@ document.getElementById("forgotPassword").addEventListener("click", async () => 
   if (!email) return showMessage(loginMessage, "Enter your email address first, then click Forgot password again.");
   try {
     const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + "/reset.html"
+      redirectTo: redirectUrl("reset.html")
     });
     if (error) return showMessage(loginMessage, error.message);
     showMessage(loginMessage, "If an account exists for that email, a password reset link has been sent.", true);
   } catch (err) {
-    showMessage(loginMessage, "Could not reach the server. Check your connection and try again.");
+    showMessage(loginMessage, requestErrorMessage(err));
   }
 });
