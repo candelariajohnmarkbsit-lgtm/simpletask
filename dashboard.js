@@ -11,7 +11,7 @@
   const supabaseClient = window.makeSupabaseClient ? window.makeSupabaseClient() : null;
 
   const PRIORITY_WEIGHT = { High: 3, Medium: 2, Low: 1 };
-  const PRIORITY_COLOR = { High: '#ef4444', Medium: '#f97316', Low: '#eab308' };
+  const PRIORITY_COLOR = { High: '#dc2626', Medium: '#f97316', Low: '#eab308' };
   const $ = (id) => document.getElementById(id);
 
   /* ------------------------------------------------------------------
