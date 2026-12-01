@@ -501,7 +501,9 @@
       const due = new Date(t.due_date);
       const mins = t.estimated_minutes;
       const done = t.is_completed;
-      const color = PRIORITY_COLOR[t.priority] || '#f97316';
+      const priority = PRIORITY_COLOR[t.priority] ? t.priority : 'Medium';
+      const color = PRIORITY_COLOR[priority];
+      const priorityClass = 'fc-priority-' + priority.toLowerCase();
 
       const ev = {
         id: String(t.id),
@@ -509,8 +511,8 @@
         start: mins ? new Date(due.getTime() - mins * 60000) : due,
         backgroundColor: color,
         borderColor: 'transparent',
-        textColor: t.priority === 'Low' ? '#854d0e' : '#ffffff',
-        classNames: done ? ['fc-done'] : []
+        textColor: priority === 'Low' ? '#854d0e' : '#ffffff',
+        classNames: done ? [priorityClass, 'fc-done'] : [priorityClass]
       };
       if (mins) {
         ev.end = due;
