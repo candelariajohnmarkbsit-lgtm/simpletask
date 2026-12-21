@@ -44,6 +44,9 @@
   let K = {};                       // per-user storage keys
   let fetchTimer = null;
   let loggingOut = false;
+  const idMap = {};                 // temporary local id -> saved id
+  const C = window.SimpleClassroom;
+  let classroomBusy = false;
 
   /* ------------------------------------------------------------------
      Small helpers
@@ -94,6 +97,7 @@
     return h ? `${h}h` : `${r}m`;
   }
   function isLocalId(id) { return String(id).startsWith('local_'); }
+  function realId(id) { return idMap[id] || id; }
 
   let toastTimer = null;
   function toast(message) {
@@ -151,29 +155,27 @@
   }
 
   function updateTask(id, patch) {
+    id = realId(id);
     const t = tasks.find((x) => String(x.id) === String(id));
     if (!t) return;
     Object.assign(t, patch);
-    if (isLocalId(id)) {
-      const q = queue.find((i) => i.op === 'insert' && i.localId === id);
-      if (q) Object.assign(q.data, patch);
-    } else {
-      const q = queue.find((i) => i.op === 'update' && String(i.id) === String(id));
-      if (q) Object.assign(q.data, patch); else queue.push({ op: 'update', id: id, data: Object.assign({}, patch) });
-    }
+    // never merge into an item that is uploading right now: the change would be lost
+    const q = queue.find((i) => !i.busy && ((i.op === 'insert' && i.localId === id) || (i.op === 'update' && String(i.id) === String(id))));
+    if (q) Object.assign(q.data, patch); else queue.push({ op: 'update', id: id, data: Object.assign({}, patch) });
     persist();
     renderAll();
     flush();
   }
 
   function deleteTask(id) {
+    id = realId(id);
+    const t = tasks.find((x) => String(x.id) === String(id));
     tasks = tasks.filter((x) => String(x.id) !== String(id));
-    if (isLocalId(id)) {
-      queue = queue.filter((i) => !(i.op === 'insert' && i.localId === id));
-    } else {
-      queue = queue.filter((i) => !(i.op === 'update' && String(i.id) === String(id)));
-      queue.push({ op: 'delete', id: id });
-    }
+    const ins = queue.find((i) => i.op === 'insert' && i.localId === id);
+    queue = queue.filter((i) => i.busy || !((i.op === 'insert' && i.localId === id) || (i.op === 'update' && String(i.id) === String(id))));
+    if (!ins) queue.push({ op: 'delete', id: id, external_id: t && t.external_id });
+    else if (ins.busy) queue.push({ op: 'delete', id: id });
+    else if (ins.serverId) queue.push({ op: 'delete', id: ins.serverId }); // an earlier try may have reached the server
     persist();
     renderAll();
     flush();
@@ -194,19 +196,25 @@
       while (queue.length) {
         const item = queue[0];
         let res;
+        item.busy = true;
         if (item.op === 'insert') {
+          // a fixed id means a retry can never create a duplicate
+          if (!item.serverId) { item.serverId = crypto.randomUUID(); persist(); }
           res = await supabaseClient.from('tasks')
-            .insert([Object.assign({}, item.data, { user_id: currentUser.id })])
+            .upsert([Object.assign({}, item.data, { id: item.serverId, user_id: currentUser.id })], { onConflict: 'id' })
             .select().single();
-          if (!res.error && res.data) {
-            const idx = tasks.findIndex((x) => x.id === item.localId);
-            if (idx !== -1) tasks[idx] = res.data;
-          }
         } else if (item.op === 'update') {
           res = await supabaseClient.from('tasks').update(item.data).eq('id', item.id);
         } else {
-          res = await supabaseClient.from('tasks').delete().eq('id', item.id);
+          res = { error: null };
+          if (item.external_id) {
+            // remember it so the next Classroom sync does not bring it back
+            res = await supabaseClient.from('classroom_dismissed')
+              .upsert([{ user_id: currentUser.id, external_id: item.external_id }], { onConflict: 'user_id,external_id', ignoreDuplicates: true });
+          }
+          if (!res.error) res = await supabaseClient.from('tasks').delete().eq('id', item.id);
         }
+        item.busy = false;
 
         if (res.error) {
           if (!isNetworkError(res.error)) {
@@ -215,15 +223,88 @@
           }
           break;
         }
-        queue.shift();
+        const at = queue.indexOf(item);
+        if (at !== -1) queue.splice(at, 1);
+        if (item.op === 'insert' && res.data) {
+          const saved = res.data.id;
+          idMap[item.localId] = saved;
+          queue.forEach((i) => { if (i.id === item.localId) i.id = saved; });
+          const idx = tasks.findIndex((x) => x.id === item.localId);
+          if (idx !== -1) {
+            const later = queue.filter((i) => i.op === 'update' && i.id === saved).map((i) => i.data);
+            tasks[idx] = Object.assign({}, res.data, ...later);
+          }
+        }
         persist();
       }
       if (!queue.length) await fetchTasks();
     } catch (err) {
       console.error('Sync failed:', err);
     } finally {
+      queue.forEach((i) => { delete i.busy; });
       syncing = false;
       renderStatus();
+    }
+  }
+
+  /* ------------------------------------------------------------------
+     Google Classroom (Google sign-ins only)
+     ------------------------------------------------------------------ */
+  function usesGoogle() {
+    const m = (currentUser && currentUser.app_metadata) || {};
+    return (m.providers || [m.provider]).indexOf('google') !== -1;
+  }
+
+  async function reconnectGoogle() {
+    const { error } = await supabaseClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: { scopes: C.SCOPES, redirectTo: new URL('dashboard.html', window.location.href).href }
+    });
+    if (error) toast(error.message);
+  }
+
+  async function syncClassroom(manual) {
+    if (!C || !supabaseClient || offlineSession || classroomBusy || !usesGoogle()) return;
+    if (!navigator.onLine) { if (manual) toast('Connect to the internet to sync Classroom.'); return; }
+    classroomBusy = true;
+    try {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const token = session && session.provider_token;
+      if (!token) { if (manual) await reconnectGoogle(); return; }
+      await flush();
+      if (queue.length || syncing) { if (manual) toast('Still saving your changes. Try again in a moment.'); return; }
+
+      const found = await C.fetchAssignments(token);
+      const saved = await supabaseClient.from('tasks').select('*').eq('user_id', currentUser.id).not('external_id', 'is', null);
+      if (saved.error) throw saved.error;
+      const gone = await supabaseClient.from('classroom_dismissed').select('external_id').eq('user_id', currentUser.id);
+      if (gone.error) throw gone.error;
+
+      const changes = C.plan(found.items, saved.data || [], (gone.data || []).map((r) => r.external_id), Date.now());
+      if (changes.inserts.length) {
+        const rows = changes.inserts.map((r) => Object.assign({ user_id: currentUser.id }, r));
+        const res = await supabaseClient.from('tasks').upsert(rows, { onConflict: 'user_id,external_id', ignoreDuplicates: true });
+        if (res.error) throw res.error;
+      }
+      for (const u of changes.updates) {
+        const res = await supabaseClient.from('tasks').update(u.patch).eq('id', u.id);
+        if (res.error) throw res.error;
+      }
+      await fetchTasks();
+      if (manual || changes.inserts.length) {
+        toast(`Classroom: ${changes.inserts.length} new, ${changes.updates.length} updated` +
+          (found.noDeadline ? `, ${found.noDeadline} without a deadline skipped` : '') +
+          (found.failed ? `, ${found.failed} class(es) could not be read` : '') + '.');
+      }
+    } catch (err) {
+      console.error('Classroom sync failed:', err);
+      if (err.status === 401) { if (manual) await reconnectGoogle(); }
+      else if (err.status === 403) {
+        if (manual && confirm('Classroom access was not allowed. Ask Google for permission again?')) await reconnectGoogle();
+        else toast('Classroom access was not allowed.');
+      } else toast('Could not sync Classroom.');
+    } finally {
+      classroomBusy = false;
     }
   }
 
@@ -378,6 +459,7 @@
       el('span', { class: 'badge ' + priority.toLowerCase(), text: priority })
     ]);
     if (t.category) titleRow.append(el('span', { class: 'badge cat', text: t.category }));
+    if (t.source === 'classroom') titleRow.append(el('span', { class: 'badge cat', text: 'Classroom' }));
     if (t.estimated_minutes) titleRow.append(el('span', { class: 'badge time', text: '⏱ ' + fmtMinutes(t.estimated_minutes) }));
 
     const main = el('div', { class: 'task-main' }, [titleRow]);
@@ -607,7 +689,7 @@
     // Edit task
     $('editForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const t = tasks.find((x) => String(x.id) === String(editingId));
+      const t = tasks.find((x) => String(x.id) === String(realId(editingId)));
       if (!t) return $('editDialog').close();
       const due = new Date($('editDue').value);
       if (isNaN(due.getTime())) return toast('Enter a valid deadline.');
@@ -678,6 +760,8 @@
         openSettings();
       }
     });
+
+    $('classroomBtn').addEventListener('click', () => syncClassroom(true));
 
     // Logout
     $('logoutBtn').addEventListener('click', logout);
@@ -757,9 +841,11 @@
     };
     tasks = readJSON(K.tasks, []);
     queue = readJSON(K.queue, []);
+    queue.forEach((i) => { delete i.busy; });
     settings = Object.assign(settings, readJSON(K.settings, {}));
 
     wireForms();
+    if (C && usesGoogle()) $('classroomBtn').classList.remove('hidden');
     initCalendar();
     renderAll();
     if (location.hash === '#quick') $('taskTitle').focus();
@@ -785,6 +871,7 @@
       await loadSettingsFromServer();
       subscribeRealtime();
       if (queue.length) await flush(); else await fetchTasks();
+      await syncClassroom(false);
     }
 
     checkReminders();

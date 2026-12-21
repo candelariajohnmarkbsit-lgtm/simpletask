@@ -73,6 +73,15 @@ Each student chooses **Off / Gentle / Normal / Persistent**, a daily reminder ti
 - **Email quota:** a High task on Normal sends up to 7 emails. The EmailJS free plan allows 200 per month, so Gentle (3 per task) is kinder if you expect many tasks. The job sends at most 40 emails per run.
 - The schedule lives in one file, `supabase/functions/send-reminders/schedule.js`. After editing it, run `./build-schedule.sh` to regenerate `reminder-schedule.js` (the copy the website uses), then redeploy the function.
 
+### Google Classroom import (Google sign-ins only)
+1. Re-run `supabase-setup.sql` in the SQL Editor.
+2. Google Cloud Console, in the same project as your Google sign-in client: **APIs & Services > Library** > enable **Google Classroom API**.
+3. **OAuth consent screen > Data access**: add `.../auth/classroom.courses.readonly` and `.../auth/classroom.coursework.me.readonly`.
+4. While the app is in **Testing**, add each tester under **Audience > Test users** (max 100; their permission expires after 7 days).
+5. Redeploy. Students tap **Continue with Google** and allow access. Assignments sync when the dashboard opens, or with **Sync Classroom**.
+
+Limits: syncing happens only while the app is open, assignments without a deadline are skipped, and a school admin may need to approve the app.
+
 ### 5. Test the PWA
 Open the deployed site in Chrome > the **Install app** button appears (iPhone: Share > Add to Home Screen). Log in once online, then turn on airplane mode and reopen: tasks still load, and you can add, edit and delete. Changes sync when you reconnect.
 

@@ -1,5 +1,5 @@
 /* SimpleTask service worker: offline app shell + notifications */
-const VERSION = 'simpletask-v6';
+const VERSION = 'simpletask-v7';
 const CORE_CACHE = VERSION + '-core';
 const RUNTIME_CACHE = VERSION + '-runtime';
 
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   'style.css',
   'script.js',
   'dashboard.js',
+  'classroom.js',
   'reset.js',
   'supabase-config.js',
   'supabase-client.js',
@@ -57,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   // Never cache live data or auth calls
-  if (url.hostname.endsWith('supabase.co') || url.hostname.endsWith('emailjs.com')) return;
+  if (url.hostname.endsWith('supabase.co') || url.hostname.endsWith('emailjs.com') || url.hostname === 'classroom.googleapis.com') return;
 
   // Pages: network first, fall back to cache when offline
   if (req.mode === 'navigate') {

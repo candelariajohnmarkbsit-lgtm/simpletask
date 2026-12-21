@@ -93,5 +93,23 @@ exception when duplicate_object then
   null;
 end $$;
 
+-- 5b) GOOGLE CLASSROOM import
+alter table public.tasks add column if not exists source text not null default 'manual';
+alter table public.tasks add column if not exists external_id text;
+alter table public.tasks add column if not exists classroom_done boolean not null default false;
+create unique index if not exists tasks_user_external_idx on public.tasks (user_id, external_id);
+
+-- imported tasks the student deleted, so a sync does not add them again
+create table if not exists public.classroom_dismissed (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  external_id text not null,
+  primary key (user_id, external_id)
+);
+alter table public.classroom_dismissed enable row level security;
+drop policy if exists "dismissed_select_own" on public.classroom_dismissed;
+drop policy if exists "dismissed_insert_own" on public.classroom_dismissed;
+create policy "dismissed_select_own" on public.classroom_dismissed for select using (auth.uid() = user_id);
+create policy "dismissed_insert_own" on public.classroom_dismissed for insert with check (auth.uid() = user_id);
+
 -- 6) Refresh the API schema cache so the new columns are available immediately
 notify pgrst, 'reload schema';

@@ -167,7 +167,10 @@ async function signInWithGoogle(element, remember) {
   try {
     const { error } = await supabaseClient.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: redirectUrl("dashboard.html") }
+      options: {
+        redirectTo: redirectUrl("dashboard.html"),
+        scopes: window.SimpleClassroom ? window.SimpleClassroom.SCOPES : undefined
+      }
     });
     if (error) showMessage(element, error.message);
   } catch (err) {
